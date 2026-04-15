@@ -1,0 +1,72 @@
+import numpy as np
+from openstaadpy import os_analytical
+import math
+staad = os_analytical.connect()
+geometry = staad.Geometry
+delta = 0.25
+
+def get_plate_incidence(plate_no):
+    temp = np.zeros(4)
+    incidence = geometry.GetPlateIncidence_CIS2(plate_no)
+    temp = np.zeros(4)
+    temp[0] = int(incidence[1])
+    temp[1] = int(incidence[2])
+    temp[2] = int(incidence[3])
+    temp[3] = int(incidence[4])
+    return temp
+
+def get_next_layer(current_layer, node_cache):
+    next_layer = []
+    for i in current_layer:
+        if i in node_cache and node_cache[i] != {}:
+            next_layer.append(node_cache[i])
+            continue
+
+        coords = geometry.GetNodeCoordinates(i)
+        x = coords[0]
+        y = coords[1]
+        z = coords[2]
+
+        next_node = i
+        while next_node in node_cache:
+            next_node += 1000
+
+        geometry.CreateNode(next_node, x, y + delta, z)  # ← Y-direction
+        node_cache[int(i)]         = int(next_node)
+        node_cache[int(next_node)] = {}
+        next_layer.append(int(next_node))
+
+    return next_layer
+
+def create_solid(curr, next, solid_no):
+    geometry.CreateSolid(solid_no, next[0], next[1], next[2], next[3],
+                                   curr[0], curr[1], curr[2], curr[3])
+    return 0
+
+plate_list = geometry.GetSelectedPlates()
+lenght_ = 4.5
+
+no_of_elements = int(lenght_ / delta)
+
+main_list = []
+solid_no = 1
+node_cache = {}
+
+# Adding node_data to node_cache
+for i in plate_list:
+    temp_indices = get_plate_incidence(i)
+    for k in temp_indices:
+        if k in node_cache:
+            continue
+        node_cache[int(k)] = {}
+
+# Starting Plate Extrusion
+solid_no = 1
+for i in plate_list:
+    curr = get_plate_incidence(i)
+    for j in range(1, no_of_elements):
+        next = get_next_layer(curr, node_cache)
+        create_solid(curr, next, solid_no)
+        curr = next
+        solid_list = geometry.GetSolidList()
+        solid_no = solid_list[-1] + 1

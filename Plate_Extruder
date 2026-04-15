@@ -61,7 +61,11 @@ for i in plate_list:
         node_cache[int(k)] = {}
 
 # Starting Plate Extrusion
-solid_no = 1
+solid_list = geometry.GetSolidList()
+if len(solid_list) == 0:
+    solid_no = 2000
+else:
+    solid_no = solid_list[-1] + 1
 for i in plate_list:
     curr = get_plate_incidence(i)
     for j in range(1, no_of_elements):
